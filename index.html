@@ -28,6 +28,7 @@ body.doc h1{font-size:19px}body.doc h1 br{display:none}body:not(.doc) .sdoc{disp
 <header>
   <h1>Raul's <b>Holy</b><br> Converter</h1>
   <div class="fila" id="herr">
+    <button id="volver" class="sdoc">‹ Inicio</button>
     <button id="nuevo">Nuevo</button>
     <button id="docs">Mis documentos</button>
     <button id="anadir" class="sdoc">Añadir</button>
@@ -98,6 +99,12 @@ body.doc #abrir{min-height:46px}body.doc #panel{gap:8px;padding-top:10px}body.do
   <h2>Mis documentos</h2>
   <div id="lista"></div>
   <button id="h-no">Cerrar</button>
+</div>
+<div id="hecho" class="capa" hidden role="dialog" aria-label="Escaneo guardado" style="justify-content:center;padding-inline:24px">
+  <h2 id="h-texto"></h2>
+  <button id="s-listo" style="background:var(--ac);color:var(--sobre)">Listo, volver al inicio</button>
+  <button id="s-otra">Escanear otra página</button>
+  <button id="s-ver">Ver documento</button>
 </div>
 <div id="espera" class="capa" hidden role="status">Procesando la foto…</div>
 <input type="file" id="camara" accept="image/*" capture="environment" hidden>
@@ -276,7 +283,8 @@ function recordar(){
   return turnoGuardado=turnoGuardado.then(async()=>{
     const pdf=new Blob([await crearPdf(copia)],{type:'application/pdf'});
     await almacen('readwrite',o=>o.put({id,nombre:n,paginas:num,fecha:Date.now(),pdf}));
-  }).catch(()=>decir('No se ha podido guardar en Mis documentos. Usa «Guardar PDF».'));
+    return true;
+  }).catch(()=>{decir('No se ha podido guardar en Mis documentos. Usa «Guardar PDF».');return false});
 }
 function nuevoDocumento(){
   fuentes=[];paginas=[];docId=null;cambiado=false;pendiente=null;nombre='documento';zoom=1;
@@ -363,6 +371,7 @@ async function pintar(){
   const y=$('centro').scrollTop;obs.disconnect();caja.replaceChildren(...nodos);$('centro').scrollTop=y;
   caja.querySelectorAll('canvas').forEach(c=>obs.observe(c));
   $('vacio').hidden=true;document.body.classList.add('doc');
+  if(!history.state)history.pushState({doc:1},'');
 }
 
 async function crearPdf(paginas_=paginas){
@@ -423,11 +432,20 @@ async function escanearFoto(f){
   $('espera').hidden=false;
   try{
     const r=await recortar(f);
-    if(r){$('espera').hidden=false;await new Promise(x=>setTimeout(x,50));await cargar([r],paginas.length>0,true);$('centro').scrollTop=$('centro').scrollHeight}
+    if(r){
+      $('espera').hidden=false;await new Promise(x=>setTimeout(x,50));
+      const antes=paginas.length;await cargar([r],antes>0,true);
+      if(paginas.length>antes){
+        const ok=await recordar();
+        $('h-texto').textContent=ok?`Guardado en Mis documentos (${paginas.length} pág.)`:'No se ha podido guardar. Entra en «Ver documento» y usa «Guardar PDF».';
+        $('hecho').hidden=false;
+      }
+    }
   }catch(err){$('recorte').hidden=true;decir('No se ha podido procesar la foto. Inténtalo otra vez.')}
   $('espera').hidden=true;
 }
 $('escanear').onclick=async()=>{
+  $('hecho').hidden=true;
   pendiente=null;
   if(window.claude||!navigator.mediaDevices?.getUserMedia)return $('camara').click();
   try{
@@ -444,6 +462,12 @@ $('v-foto').onclick=async()=>{
   escanearFoto(new File([blob],'foto.jpg',{type:'image/jpeg'}));
 };
 $('camara').onchange=e=>{const f=e.target.files[0];e.target.value='';escanearFoto(f)};
+const inicio=()=>{$('hecho').hidden=true;nuevoDocumento()};
+$('s-listo').onclick=$('volver').onclick=()=>history.state?history.back():inicio();
+$('s-ver').onclick=()=>{$('hecho').hidden=true;$('centro').scrollTop=$('centro').scrollHeight};
+$('s-otra').onclick=()=>$('escanear').onclick();
+// el gesto «atrás» de Android vuelve al inicio en vez de cerrar la app
+addEventListener('popstate',()=>{if(!ocupado)inicio()});
 $('nuevo').onclick=()=>{if(!ocupado)nuevoDocumento()};
 $('docs').onclick=()=>{if(!ocupado)verHistorial()};
 $('h-no').onclick=()=>$('historial').hidden=true;
