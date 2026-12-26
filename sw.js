@@ -1,4 +1,4 @@
-const V='lector-v2',CDN='https://cdnjs.cloudflare.com/ajax/libs/';
+const V='lector-v3',CDN='https://cdnjs.cloudflare.com/ajax/libs/';
 const BASE=['./','index.html','manifest.webmanifest','icono-192.png','icono-512.png','raul.webp',CDN+'pdf.js/3.11.174/pdf.min.js',CDN+'pdf.js/3.11.174/pdf.worker.min.js',CDN+'pdf-lib/1.17.1/pdf-lib.min.js',CDN+'jszip/3.10.1/jszip.min.js'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(BASE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('lector-')&&n!==V).map(n=>caches.delete(n)))).then(()=>clients.claim())));
@@ -12,5 +12,5 @@ self.addEventListener('fetch',e=>{
     })());return;
   }
   if(r.method!=='GET')return;
-  e.respondWith(fetch(r).then(n=>{if(n.ok){const k=n.clone();caches.open(V).then(c=>c.put(r,k))}return n}).catch(()=>caches.match(r,{ignoreSearch:true})));
+  e.respondWith((new URL(r.url).origin===location.origin?fetch(r.url,{cache:'no-cache'}):fetch(r)).then(n=>{if(n.ok){const k=n.clone();caches.open(V).then(c=>c.put(r,k))}return n}).catch(()=>caches.match(r,{ignoreSearch:true})));
 });

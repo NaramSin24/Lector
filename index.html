@@ -18,18 +18,21 @@ button:disabled{opacity:.4}
 .fila{display:flex;gap:8px;justify-content:center}
 header{padding:calc(14px + env(safe-area-inset-top)) 16px 8px;text-align:center}
 h1{margin:0;font-size:30px;line-height:1.15;font-weight:800}h1 b{color:var(--ac)}
-#herr{display:none;margin-top:8px}
-#herr button{min-height:38px;padding:4px 16px;border-radius:19px;font-size:14px}
-body.doc h1{font-size:19px}body.doc h1 br{display:none}body.doc #herr{display:flex}
+#herr{margin-top:8px;flex-wrap:wrap}
+#herr button{min-height:38px;padding:4px 12px;border-radius:19px;font-size:13px}
+body.doc #herr{gap:5px}body.doc #herr button{padding:4px 10px}
+body.doc h1{font-size:19px}body.doc h1 br{display:none}body:not(.doc) .sdoc{display:none}
 </style>
 </head>
 <body>
 <header>
   <h1>Raul's <b>Holy</b><br> Converter</h1>
   <div class="fila" id="herr">
-    <button id="anadir">Añadir</button>
-    <button id="menos" aria-label="Alejar">−</button>
-    <button id="mas" aria-label="Acercar">+</button>
+    <button id="nuevo">Nuevo</button>
+    <button id="docs">Mis documentos</button>
+    <button id="anadir" class="sdoc">Añadir</button>
+    <button id="menos" class="sdoc" aria-label="Alejar">−</button>
+    <button id="mas" class="sdoc" aria-label="Acercar">+</button>
   </div>
 </header>
 <style>
@@ -77,6 +80,26 @@ body.doc #abrir{min-height:46px}body.doc #panel{gap:8px;padding-top:10px}body.do
   <div id="zona"><canvas id="lienzo"></canvas></div>
   <div class="fila"><button id="r-no">Cancelar</button><button id="r-todo">Sin recortar</button><button class="p" id="r-ok">Recortar</button></div>
 </div>
+<style>
+.capa{position:fixed;inset:0;z-index:20;background:#0b0b10;display:flex;flex-direction:column;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#video{flex:1;min-height:0;width:100%;object-fit:contain;background:#000;border-radius:16px}
+#lista{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#lista div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#lista .abre{text-align:left;padding:10px 14px;overflow-wrap:anywhere}
+#lista small{display:block;font-weight:400;color:var(--mut)}
+.capa h2{margin:0;font-size:19px;text-align:center}
+#espera{align-items:center;justify-content:center;z-index:30;background:#0b0b10ee;text-align:center}
+</style>
+<div id="visor" class="capa" hidden role="dialog" aria-label="Cámara">
+  <video id="video" autoplay playsinline muted></video>
+  <div class="fila"><button id="v-no">Cancelar</button><button id="v-foto" style="background:var(--ac);color:var(--sobre);padding:6px 28px">Hacer foto</button></div>
+</div>
+<div id="historial" class="capa" hidden role="dialog" aria-label="Mis documentos">
+  <h2>Mis documentos</h2>
+  <div id="lista"></div>
+  <button id="h-no">Cerrar</button>
+</div>
+<div id="espera" class="capa" hidden role="status">Procesando la foto…</div>
 <input type="file" id="camara" accept="image/*" capture="environment" hidden>
 <input type="file" id="fichero" accept="application/pdf,image/*" multiple hidden>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -87,7 +110,7 @@ body.doc #abrir{min-height:46px}body.doc #panel{gap:8px;padding-top:10px}body.do
 const $=id=>document.getElementById(id);
 let pendiente=null,fuentes=[],paginas=[],zoom=1,nombre='documento',cambiado=false,anadiendo=false,ocupado=false;
 const decir=t=>$('estado').textContent=t;
-const resumen=()=>decir(paginas.length?`${nombre} · ${paginas.length} pág.${cambiado?' · sin guardar':''}`:'');
+const resumen=()=>decir(paginas.length?`${nombre} · ${paginas.length} pág. · en Mis documentos`:'');
 
 let descargas=null;
 window.claude?.use?.('downloads').then(d=>descargas=d);
@@ -190,7 +213,7 @@ async function recortar(file){
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);
   const puntos=detectar(c).map(([x,y])=>[x*c.width,y*c.height]);
   const l=$('lienzo'),x=l.getContext('2d');
-  $('recorte').hidden=false;
+  $('espera').hidden=true;$('recorte').hidden=false;
   const z=$('zona').getBoundingClientRect(),M=16; // margen para poder agarrar las esquinas
   const e=Math.min((z.width-2*M)/c.width,(z.height-2*M)/c.height),dpr=Math.min(devicePixelRatio||1,2);
   l.style.width=c.width*e+2*M+'px';l.style.height=c.height*e+2*M+'px';
@@ -234,12 +257,59 @@ async function imagenAPdf(file,escaneo){
   return doc.save();
 }
 
-async function cargar(files,sumar,escaneo){
+let docId=null,turnoGuardado=Promise.resolve();
+const bd=new Promise((ok,ko)=>{
+  try{const r=indexedDB.open('holy-converter',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('docs',{keyPath:'id'});
+    r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error);
+  }catch(e){ko(e)}
+});
+bd.catch(()=>{});
+const almacen=async(modo,fn)=>{
+  const db=await bd;
+  return new Promise((ok,ko)=>{const t=db.transaction('docs',modo),r=fn(t.objectStore('docs'));t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>ko(t.error)});
+};
+// guarda el documento actual en la app (en cola, para no pisarse)
+function recordar(){
+  if(!paginas.length)return turnoGuardado;
+  const id=docId||(docId=Date.now()),n=nombre,num=paginas.length,copia=[...paginas].map(p=>({...p}));
+  return turnoGuardado=turnoGuardado.then(async()=>{
+    const pdf=new Blob([await crearPdf(copia)],{type:'application/pdf'});
+    await almacen('readwrite',o=>o.put({id,nombre:n,paginas:num,fecha:Date.now(),pdf}));
+  }).catch(()=>decir('No se ha podido guardar en Mis documentos. Usa «Guardar PDF».'));
+}
+function nuevoDocumento(){
+  fuentes=[];paginas=[];docId=null;cambiado=false;pendiente=null;nombre='documento';zoom=1;
+  $('paginas').turno=($('paginas').turno||0)+1;$('paginas').replaceChildren();
+  $('vacio').hidden=false;document.body.classList.remove('doc');decir('');
+}
+async function verHistorial(){
+  await turnoGuardado;
+  let docs=[];
+  try{docs=(await almacen('readonly',o=>o.getAll())).sort((a,b)=>b.fecha-a.fecha)}catch(e){}
+  const filas=docs.map(d=>{
+    const fila=document.createElement('div'),abre=document.createElement('button'),borra=document.createElement('button');
+    abre.className='abre';abre.textContent=d.nombre;
+    const info=document.createElement('small');
+    info.textContent=new Date(d.fecha).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})+` · ${d.paginas} pág.`;abre.append(info);
+    abre.onclick=async()=>{
+      $('historial').hidden=true;nuevoDocumento();
+      await cargar([new File([d.pdf],d.nombre+'.pdf',{type:'application/pdf'})],false,false,d.id);
+    };
+    borra.textContent='Borrar';
+    borra.onclick=async()=>{
+      if(!borra.dataset.seguro){borra.dataset.seguro=1;borra.textContent='¿Seguro?';return}
+      await almacen('readwrite',o=>o.delete(d.id));if(docId===d.id)nuevoDocumento();verHistorial();
+    };
+    fila.append(abre,borra);return fila;
+  });
+  $('lista').replaceChildren(...filas);
+  if(!filas.length)$('lista').textContent='Todavía no hay documentos.';
+  $('historial').hidden=false;
+}
+
+async function cargar(files,sumar,escaneo,idGuardado){
   if(!files.length||ocupado)return;
-  if(!sumar&&cambiado&&!$('abrir').dataset.seguro){
-    $('abrir').dataset.seguro=1;decir('Hay cambios sin guardar. Repite para descartarlos.');return;
-  }
-  delete $('abrir').dataset.seguro;
   ocupado=true;decir('Abriendo…');
   const nf=[],np=[],fallos=[];let imagen=false;
   for(const f of files){
@@ -255,8 +325,9 @@ async function cargar(files,sumar,escaneo){
   if(np.length){
     const sumando=sumar&&paginas.length;
     if(sumando){fuentes.push(...nf);paginas.push(...np);cambiado=true}
-    else{fuentes=nf;paginas=np;cambiado=imagen||nf.length>1;nombre=escaneo?'escaneo':nf[0].nombre.replace(/\.[^.]+$/,'')}
-    pintar();
+    else{fuentes=nf;paginas=np;docId=idGuardado||null;cambiado=imagen||nf.length>1;nombre=escaneo?'escaneo':nf[0].nombre.replace(/\.[^.]+$/,'')}
+    await pintar();
+    if(!idGuardado)recordar();
   }
   resumen();
   if(fallos.length)decir('No abierto: '+fallos.join(', '));
@@ -282,7 +353,7 @@ async function pintar(){
     c.width=1;c.height=1;c.style.width=base.width*k+'px';c.style.height=base.height*k+'px';
     const pie=document.createElement('div');pie.className='pie';
     pie.append(`${n+1}/${lista.length}`);
-    const boton=(t,fn,off)=>{const b=document.createElement('button');b.textContent=t;b.disabled=off;b.onclick=()=>{fn();cambiado=true;pintar();resumen()};pie.append(b)};
+    const boton=(t,fn,off)=>{const b=document.createElement('button');b.textContent=t;b.disabled=off;b.onclick=()=>{fn();cambiado=true;pintar();resumen();recordar()};pie.append(b)};
     boton('Girar',()=>p.giro=(p.giro+90)%360);
     boton('↑',()=>{const i=paginas.indexOf(p);[paginas[i-1],paginas[i]]=[p,paginas[i-1]]},n===0);
     boton('↓',()=>{const i=paginas.indexOf(p);[paginas[i+1],paginas[i]]=[p,paginas[i+1]]},n===lista.length-1);
@@ -294,11 +365,11 @@ async function pintar(){
   $('vacio').hidden=true;document.body.classList.add('doc');
 }
 
-async function crearPdf(){
-  const intacto=fuentes.length===1&&paginas.length===fuentes[0].doc.numPages&&paginas.every((p,i)=>p.i===i&&!p.giro);
-  if(intacto)return fuentes[0].bytes;
+async function crearPdf(paginas_=paginas){
+  const f=paginas_[0].f,intacto=paginas_.length===f.doc.numPages&&paginas_.every((p,i)=>p.f===f&&p.i===i&&!p.giro);
+  if(intacto)return f.bytes;
   const {PDFDocument,degrees}=PDFLib,out=await PDFDocument.create(),cargados=new Map();
-  for(const p of paginas){
+  for(const p of paginas_){
     if(!cargados.has(p.f))cargados.set(p.f,await PDFDocument.load(p.f.bytes));
     const [pg]=await out.copyPages(cargados.get(p.f),[p.i]);
     if(p.giro)pg.setRotation(degrees((pg.getRotation().angle+p.giro)%360));
@@ -345,12 +416,37 @@ async function tarea(fn){
   ocupado=false;
 }
 $('abrir').onclick=()=>{pendiente=null;anadiendo=false;$('fichero').click()};
-$('escanear').onclick=()=>$('camara').click();
-$('camara').onchange=async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f||ocupado)return;
-  try{const r=await recortar(f);if(r)await cargar([r],paginas.length>0,true)}
-  catch(err){$('recorte').hidden=true;decir('No se ha podido procesar la foto.')}
+let flujo=null;
+const cerrarCamara=()=>{flujo?.getTracks().forEach(t=>t.stop());flujo=null;$('video').srcObject=null;$('visor').hidden=true};
+async function escanearFoto(f){
+  if(!f||ocupado)return;
+  $('espera').hidden=false;
+  try{
+    const r=await recortar(f);
+    if(r){$('espera').hidden=false;await new Promise(x=>setTimeout(x,50));await cargar([r],paginas.length>0,true);$('centro').scrollTop=$('centro').scrollHeight}
+  }catch(err){$('recorte').hidden=true;decir('No se ha podido procesar la foto. Inténtalo otra vez.')}
+  $('espera').hidden=true;
+}
+$('escanear').onclick=async()=>{
+  pendiente=null;
+  if(window.claude||!navigator.mediaDevices?.getUserMedia)return $('camara').click();
+  try{
+    flujo=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:2560},height:{ideal:1920}},audio:false});
+    $('video').srcObject=flujo;$('visor').hidden=false;
+  }catch(e){decir('Sin permiso de cámara: usando la del móvil.');$('camara').click()}
 };
+$('v-no').onclick=cerrarCamara;
+$('v-foto').onclick=async()=>{
+  const v=$('video');if(!v.videoWidth)return;
+  const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  cerrarCamara();
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));
+  escanearFoto(new File([blob],'foto.jpg',{type:'image/jpeg'}));
+};
+$('camara').onchange=e=>{const f=e.target.files[0];e.target.value='';escanearFoto(f)};
+$('nuevo').onclick=()=>{if(!ocupado)nuevoDocumento()};
+$('docs').onclick=()=>{if(!ocupado)verHistorial()};
+$('h-no').onclick=()=>$('historial').hidden=true;
 $('anadir').onclick=()=>{anadiendo=true;$('fichero').click()};
 $('fichero').onchange=async e=>{
   const f=[...e.target.files];e.target.value='';const p=pendiente;pendiente=null;
