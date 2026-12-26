@@ -2,53 +2,70 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<title>Lector PDF</title>
+<title>Raul's Holy Converter</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#b3261e">
+<meta name="theme-color" content="#0b0b10">
 <meta name="claude:search" content="Lector de PDF para abrir, leer, unir, girar y quitar páginas, guardar y convertir. Convierte PDF a imágenes, texto o Word, e imágenes a PDF. Todo se procesa en el propio dispositivo.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap">
 <style>
-:root{--bg:#e9e7e3;--bar:#fff;--ink:#1d1d1f;--mut:#6b6b70;--ac:#b3261e;--line:#d4d1cb}
-@media (prefers-color-scheme:dark){:root{--bg:#141415;--bar:#202023;--ink:#f1f1f2;--mut:#9b9ba1;--ac:#ff6b5e;--line:#35353a}}
+:root{--bg:#0b0b10;--panel:#15151d;--bar:#1d1d27;--ink:#f6f1e4;--mut:#b9b3a4;--ac:#f2c14e;--line:#3a3a48;--sobre:#17120a}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif}
-header{position:sticky;top:0;z-index:5;background:var(--bar);border-bottom:1px solid var(--line);padding:8px 10px}
-.fila{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:center}
-button,select{font:inherit;color:var(--ink);background:var(--bar);border:1px solid var(--line);border-radius:8px;padding:7px 11px;min-height:38px}
-button.p{background:var(--ac);border-color:var(--ac);color:var(--bar);font-weight:600}
+html,body{height:100%}
+body{margin:0 auto;max-width:560px;height:100dvh;display:flex;flex-direction:column;overflow:hidden;background:var(--bg);color:var(--ink);font:15px/1.4 Sora,system-ui,sans-serif;color-scheme:dark}
+button{font:600 15px Sora,system-ui,sans-serif;color:var(--ink);background:var(--bar);border:1px solid var(--line);border-radius:16px;min-height:52px;padding:6px 8px;cursor:pointer}
 button:disabled{opacity:.4}
-#estado{text-align:center;color:var(--mut);font-size:13px;margin-top:5px;min-height:18px;overflow-wrap:anywhere}
+.fila{display:flex;gap:8px;justify-content:center}
+header{padding:calc(14px + env(safe-area-inset-top)) 16px 8px;text-align:center}
+h1{margin:0;font-size:30px;line-height:1.15;font-weight:800}h1 b{color:var(--ac)}
+#herr{display:none;margin-top:8px}
+#herr button{min-height:38px;padding:4px 16px;border-radius:19px;font-size:14px}
+body.doc h1{font-size:19px}body.doc h1 br{display:none}body.doc #herr{display:flex}
 </style>
 </head>
 <body>
 <header>
-  <div class="fila">
-    <button class="p" id="abrir">Abrir</button>
-    <button id="escanear">Escanear</button>
-    <button id="anadir" disabled>Añadir</button>
-    <button id="guardar" disabled>Guardar PDF</button>
-    <select id="conv" disabled aria-label="Convertir">
-      <option value="">Convertir a…</option>
-      <option value="png">Imágenes PNG</option>
-      <option value="jpg">Imágenes JPG</option>
-      <option value="txt">Texto (.txt)</option>
-      <option value="docx">Word (.docx, solo texto)</option>
-    </select>
-    <button id="menos" aria-label="Alejar" disabled>−</button>
-    <button id="mas" aria-label="Acercar" disabled>+</button>
+  <h1>Raul's <b>Holy</b><br> Converter</h1>
+  <div class="fila" id="herr">
+    <button id="anadir">Añadir</button>
+    <button id="menos" aria-label="Alejar">−</button>
+    <button id="mas" aria-label="Acercar">+</button>
   </div>
-  <div id="estado" role="status"></div>
 </header>
 <style>
-#vacio{margin:14vh 20px;text-align:center;color:var(--mut);border:2px dashed var(--line);border-radius:16px;padding:40px 16px}
-#paginas{padding:14px 8px 40px;overflow-x:auto}
+#centro{flex:1;min-height:0;position:relative;overflow:auto}
+#vacio{position:absolute;inset:0;overflow:hidden;container-type:size}
+#foto{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(100cqw,112cqh);aspect-ratio:900/797}
+#foto img{position:relative;width:100%;height:100%;display:block}
+#aro{position:absolute;left:12%;top:0;width:76%;aspect-ratio:1;border-radius:50%;background:#e9dcc0;box-shadow:0 0 0 10px var(--bg),0 0 0 12px var(--ac),0 0 36px 6px #f2c14e66}
+#paginas{padding:10px 8px 24px}
 .pag{margin:0 auto 18px;width:max-content}
-.hoja{background:#fff;box-shadow:0 2px 10px #0003;display:block}
-.pie{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:6px;color:var(--mut);font-size:13px}
-.pie button{min-height:32px;padding:3px 10px;font-size:13px}
+.hoja{background:#fff;box-shadow:0 4px 18px #0008;display:block}
+.pie{display:flex;gap:6px;justify-content:center;align-items:center;margin-top:8px;color:var(--mut);font-size:13px}
+.pie button{min-height:34px;padding:3px 12px;font-size:13px;border-radius:12px}
+#panel{background:var(--panel);border-top:2px solid var(--ac);border-radius:28px 28px 0 0;padding:14px 18px calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#panel .dos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#conv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#conv button{min-height:46px;border-color:var(--ac);border-radius:12px;background:transparent;color:var(--ac);font-size:13px}
+#abrir{min-height:56px;border:0;border-radius:28px;background:var(--ac);color:var(--sobre);font-weight:800;font-size:17px}
+#estado{text-align:center;color:var(--mut);font-size:13px;overflow-wrap:anywhere}
+#estado:empty{display:none}
+.rotulo{font-size:13px;color:var(--mut)}
+body.doc #abrir{min-height:46px}body.doc #panel{gap:8px;padding-top:10px}body.doc .dos button{min-height:44px}body.doc .rotulo{display:none}
+#recorte .p{background:var(--ac);border-color:var(--ac);color:var(--sobre)}
+#recorte button{padding:6px 14px}
 </style>
-<div id="vacio">Pulsa <b>Abrir</b> o arrastra aquí un PDF.<br>O pulsa <b>Escanear</b> para fotografiar un documento (una foto por página).</div>
-<main id="paginas"></main>
+<div id="centro">
+  <div id="vacio"><div id="foto"><div id="aro" aria-hidden="true"></div><img src="raul.webp" alt="Raúl con sotana, gesticulando y sonriendo"></div></div>
+  <main id="paginas"></main>
+</div>
+<div id="panel">
+  <div id="estado" role="status"></div>
+  <button id="abrir">Abrir documento</button>
+  <div class="dos"><button id="escanear">Escanear</button><button id="guardar">Guardar PDF</button></div>
+  <div class="rotulo">Convertir a</div>
+  <div id="conv"><button data-f="png">PNG</button><button data-f="jpg">JPG</button><button data-f="txt">TXT</button><button data-f="docx">Word</button></div>
+</div>
 <style>
 #recorte{position:fixed;inset:0;z-index:20;background:#111;color:#fff;display:flex;flex-direction:column;padding:10px;gap:10px}
 #recorte p{margin:0;text-align:center;font-size:14px}
@@ -68,7 +85,7 @@ button:disabled{opacity:.4}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>
 const $=id=>document.getElementById(id);
-let fuentes=[],paginas=[],zoom=1,nombre='documento',cambiado=false,anadiendo=false,ocupado=false;
+let pendiente=null,fuentes=[],paginas=[],zoom=1,nombre='documento',cambiado=false,anadiendo=false,ocupado=false;
 const decir=t=>$('estado').textContent=t;
 const resumen=()=>decir(paginas.length?`${nombre} · ${paginas.length} pág.${cambiado?' · sin guardar':''}`:'');
 
@@ -245,7 +262,7 @@ async function cargar(files,sumar,escaneo){
   if(fallos.length)decir('No abierto: '+fallos.join(', '));
 }
 
-const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){obs.unobserve(e.target);dibujar(e.target)}}),{rootMargin:'600px'});
+const obs=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){obs.unobserve(e.target);dibujar(e.target)}}),{root:$('centro'),rootMargin:'600px'});
 async function vista(p,escala){
   const pg=await p.f.doc.getPage(p.i+1);
   return{pg,v:pg.getViewport({scale:escala,rotation:(pg.rotate+p.giro)%360})};
@@ -258,7 +275,7 @@ async function dibujar(c){
 async function pintar(){
   const lista=[...paginas],caja=$('paginas'),turno=caja.turno=(caja.turno||0)+1,nodos=[];
   for(const [n,p] of lista.entries()){
-    const {v:base}=await vista(p,1),k=Math.min(1.4,(innerWidth-20)/base.width)*zoom;
+    const {v:base}=await vista(p,1),k=Math.min(1.4,(Math.min(innerWidth,560)-20)/base.width)*zoom;
     if(turno!==caja.turno)return;
     const div=document.createElement('div');div.className='pag';
     const c=document.createElement('canvas');c.className='hoja';c.p=p;c.k=k;
@@ -272,10 +289,9 @@ async function pintar(){
     boton('Quitar',()=>paginas.splice(paginas.indexOf(p),1),lista.length===1);
     div.append(c,pie);nodos.push(div);
   }
-  const y=scrollY;obs.disconnect();caja.replaceChildren(...nodos);scrollTo(0,y);
+  const y=$('centro').scrollTop;obs.disconnect();caja.replaceChildren(...nodos);$('centro').scrollTop=y;
   caja.querySelectorAll('canvas').forEach(c=>obs.observe(c));
-  $('vacio').hidden=true;
-  ['anadir','guardar','conv','menos','mas'].forEach(i=>$(i).disabled=false);
+  $('vacio').hidden=true;document.body.classList.add('doc');
 }
 
 async function crearPdf(){
@@ -328,7 +344,7 @@ async function tarea(fn){
   try{await fn()}catch(e){decir('No se ha podido completar. El PDF puede estar protegido o dañado.')}
   ocupado=false;
 }
-$('abrir').onclick=()=>{anadiendo=false;$('fichero').click()};
+$('abrir').onclick=()=>{pendiente=null;anadiendo=false;$('fichero').click()};
 $('escanear').onclick=()=>$('camara').click();
 $('camara').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f||ocupado)return;
@@ -336,14 +352,19 @@ $('camara').onchange=async e=>{
   catch(err){$('recorte').hidden=true;decir('No se ha podido procesar la foto.')}
 };
 $('anadir').onclick=()=>{anadiendo=true;$('fichero').click()};
-$('fichero').onchange=e=>{const f=[...e.target.files];e.target.value='';cargar(f,anadiendo)};
+$('fichero').onchange=async e=>{
+  const f=[...e.target.files];e.target.value='';const p=pendiente;pendiente=null;
+  await cargar(f,anadiendo);if(p&&paginas.length)p();
+};
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();cargar([...e.dataTransfer.files],false)});
-$('guardar').onclick=()=>tarea(async()=>{
+// sin documento, el botón abre uno y después hace lo pedido
+const conDocumento=fn=>{if(paginas.length)return fn();pendiente=fn;anadiendo=false;$('fichero').click()};
+const guardar=()=>tarea(async()=>{
   decir('Preparando…');
   if(await bajar(nombre+'.pdf',new Blob([await crearPdf()],{type:'application/pdf'}))){cambiado=false;resumen()}
 });
-$('conv').onchange=e=>{const t=e.target.value;e.target.value='';tarea(async()=>{
+const convertir=t=>tarea(async()=>{
   let salida;
   if(t==='png'||t==='jpg')salida=await aImagenes(t);
   else{
@@ -352,7 +373,9 @@ $('conv').onchange=e=>{const t=e.target.value;e.target.value='';tarea(async()=>{
     salida=t==='txt'?[nombre+'.txt',new Blob([tx.join('\n\n')],{type:'text/plain'})]:[nombre+'.docx',await docx(tx)];
   }
   if(await bajar(...salida))resumen();
-})};
+});
+$('guardar').onclick=()=>conDocumento(guardar);
+document.querySelectorAll('#conv button').forEach(b=>b.onclick=()=>conDocumento(()=>convertir(b.dataset.f)));
 $('mas').onclick=()=>{zoom=Math.min(3,zoom*1.25);pintar()};
 $('menos').onclick=()=>{zoom=Math.max(.4,zoom/1.25);pintar()};
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!window.claude){
